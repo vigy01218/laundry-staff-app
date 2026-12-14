@@ -2,6 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
+// GitHub Actions sets these from the release tag (v1.2 -> 1.2) and the run number.
+def appVersionCode = Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+def appVersionName = System.getenv('VERSION_NAME') ?: '1.0-dev'
+def keystorePath = System.getenv('KEYSTORE_FILE') ?: ''
+
 android {
     namespace 'com.laundry.staff'
     compileSdk 35
@@ -10,19 +15,17 @@ android {
         applicationId 'com.laundry.staff'
         minSdk 24
         targetSdk 35
-        // GitHub Actions sets these from the release tag (v1.2 -> 1.2) and run number.
-        versionCode (System.getenv('VERSION_CODE') ?: '1') as int
-        versionName System.getenv('VERSION_NAME') ?: '1.0-dev'
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     signingConfigs {
-        release {
-            def ks = System.getenv('KEYSTORE_FILE')
-            if (ks) {
-                storeFile file(ks)
-                storePassword System.getenv('KEYSTORE_PASSWORD')
-                keyAlias System.getenv('KEY_ALIAS')
-                keyPassword System.getenv('KEY_PASSWORD')
+        if (keystorePath) {
+            release {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv('KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('KEY_ALIAS')
+                keyPassword = System.getenv('KEY_PASSWORD')
             }
         }
     }
@@ -30,7 +33,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig System.getenv('KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
+            signingConfig = keystorePath ? signingConfigs.release : signingConfigs.debug
         }
     }
 
