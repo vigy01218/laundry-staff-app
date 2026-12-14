@@ -29,7 +29,7 @@ Tap **Allow**. The shop then sees in each order whether the customer was called,
 - Plain Java, no libraries. The website address is `HOST` in `MainActivity.java`.
 - The website talks to the app through `window.LaundryApp` (`version()`, `hasCallAccess()`,
   `askCallAccess()`, `getCalls(numbersJson, sinceMs)`); see `public/js/calls.js` in the website repo.
-- GitHub Actions builds every push. To publish a new version, push a tag: `git tag v1.1 && git push origin v1.1`.
+- GitHub Actions builds every push. To publish a new version: on GitHub, Releases > Draft a new release, new tag like `v1.1`, Publish.
   The Release appears with `LaundryStaff.apk` attached.
 - Releases are signed with the key in the repository secrets `KEYSTORE_B64`, `KEYSTORE_PASSWORD`,
   `KEY_ALIAS`, `KEY_PASSWORD`. Keep a copy of that key: without it, new versions can't update installed apps.

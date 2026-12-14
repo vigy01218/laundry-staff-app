@@ -1,11 +1,13 @@
 name: Build app
 
 # Every push builds the app to check it still works.
-# Pushing a tag like v1.0 also publishes a Release with the signed app-file (APK) to download.
+# Publishing a Release (tag like v1.0) on GitHub, or pushing such a tag, adds the signed app-file (APK) to it.
 on:
   push:
     branches: ['**']
     tags: ['v*']
+  release:
+    types: [published]
   pull_request:
   workflow_dispatch:
 
@@ -63,6 +65,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" LaundryStaff.apk \
-            --title "Laundry Staff app $GITHUB_REF_NAME" \
-            --notes "Download **LaundryStaff.apk** below on the phone, open it and tap Install. See the README for step-by-step help."
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" LaundryStaff.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" LaundryStaff.apk \
+              --title "Laundry Staff app $GITHUB_REF_NAME" \
+              --notes "Download **LaundryStaff.apk** below on the phone, open it and tap Install. See the README for step-by-step help."
+          fi
