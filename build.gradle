@@ -1,3 +1,5 @@
 plugins {
     id 'com.android.application' version '8.7.3' apply false
+    // Firebase: phone alerts. Reads app/google-services.json (written by the build from a GitHub secret).
+    id 'com.google.gms.google-services' version '4.4.2' apply false
 }

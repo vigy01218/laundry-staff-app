@@ -2,6 +2,8 @@
 build/
 local.properties
 *.jks
+# Firebase settings: kept as the GOOGLE_SERVICES_JSON secret, not in this public repo
+app/google-services.json
 *.keystore
 .idea/
 *.iml

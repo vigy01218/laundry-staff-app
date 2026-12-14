@@ -24,11 +24,29 @@ Tap **Allow**. The shop then sees in each order whether the customer was called,
 - Calls on WhatsApp are not in the phone's call list, so they can't be seen. Use the normal **Call** button.
 - If a runner taps "Don't allow", the runner page keeps a yellow box with an **Allow** button.
 
+## Order alerts (runners)
+
+From version 1.1 the app shows alerts on the phone, even when the app is closed:
+
+- **New pickup: order #49** when a new order is given to the runner (with the pickup day and time).
+- **Order #49 is ready** when the Ironman finishes it: collect it from the shop and deliver it.
+- **Collect ₹X today** every morning at 9 if customers who chose "pay later" still owe money.
+
+The first time, the runner page shows a yellow box **"Please turn on order alerts"**. Tap **Turn on alerts**, then **Allow**.
+Tapping an alert opens the app. The shop owner can check each runner's phone in **Admin > Staff > Send a test alert**.
+
+Alerts go through Firebase Cloud Messaging (free). The Firebase settings file is the repository secret
+`GOOGLE_SERVICES_JSON` (the whole `google-services.json`), so it is not in this public repository. Without
+that secret the app still builds and works, just without alerts. The website needs the matching
+`FIREBASE_SERVICE_ACCOUNT` secret in Cloudflare (see FIREBASE-SETUP.md in the website repository).
+
 ## For the developer
 
-- Plain Java, no libraries. The website address is `HOST` in `MainActivity.java`.
+- Plain Java. The only library is Firebase Cloud Messaging (order alerts). The website address is `HOST` in `MainActivity.java`.
 - The website talks to the app through `window.LaundryApp` (`version()`, `hasCallAccess()`,
-  `askCallAccess()`, `getCalls(numbersJson, sinceMs)`); see `public/js/calls.js` in the website repo.
+  `askCallAccess()`, `getCalls(numbersJson, sinceMs)`, `pushSupported()`, `pushToken()`, `hasPushAccess()`,
+  `askPushAccess()`); see `public/js/calls.js` and `public/js/push.js` in the website repo. The app fires
+  `laundryapp-permission`, `laundryapp-resume`, `laundryapp-pushtoken` and `laundryapp-push` window events.
 - GitHub Actions builds every push. To publish a new version: on GitHub, Releases > Draft a new release, new tag like `v1.1`, Publish.
   The Release appears with `LaundryStaff.apk` attached.
 - Releases are signed with the key in the repository secrets `KEYSTORE_B64`, `KEYSTORE_PASSWORD`,

@@ -2,6 +2,15 @@ plugins {
     id 'com.android.application'
 }
 
+// Phone alerts need Firebase's settings file. GitHub Actions writes it from the GOOGLE_SERVICES_JSON
+// secret. Without it the app still builds and works, just without alerts.
+def hasFirebase = file('google-services.json').exists()
+if (hasFirebase) {
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    println 'No app/google-services.json: building without phone alerts.'
+}
+
 // GitHub Actions sets these from the release tag (v1.2 -> 1.2) and the run number.
 def appVersionCode = Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
 def appVersionName = System.getenv('VERSION_NAME') ?: '1.0-dev'
@@ -41,4 +50,10 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // Firebase Cloud Messaging (free): lets the shop's website send alerts to this phone.
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
 }

@@ -7,6 +7,8 @@
     <!-- Runners only: so the shop can see that customers were called. Only calls with the runner's
          own customers are sent; the website gives the app that list of numbers. -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <!-- Order alerts ("New pickup", "Order ready"), Android 13 and later ask the runner first. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Let the app open the dialer, WhatsApp, maps and UPI apps on Android 11+. -->
     <queries>
@@ -38,5 +40,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Order alerts from the shop's website, through Firebase Cloud Messaging. -->
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notify" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="orders" />
     </application>
 </manifest>
