@@ -1,0 +1,66 @@
+name: Build app
+
+# Every push builds the app to check it still works.
+# Pushing a tag like v1.0 also publishes a Release with the signed app-file (APK) to download.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Version from the tag
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "VERSION_NAME=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV; else echo "VERSION_NAME=0.0-test.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV; fi
+          echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> $GITHUB_ENV
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+          else
+            echo "No signing key secret: building with the debug key."
+          fi
+
+      - name: Build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk LaundryStaff.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LaundryStaff-${{ env.VERSION_NAME }}
+          path: LaundryStaff.apk
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" LaundryStaff.apk \
+            --title "Laundry Staff app $GITHUB_REF_NAME" \
+            --notes "Download **LaundryStaff.apk** below on the phone, open it and tap Install. See the README for step-by-step help."
