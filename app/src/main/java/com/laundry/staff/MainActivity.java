@@ -3,6 +3,7 @@ package com.laundry.staff;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -31,6 +32,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -42,6 +44,8 @@ import java.util.Set;
  *  - Call, WhatsApp, Maps and UPI links open the right app on the phone.
  *  - window.LaundryApp, used by the runner page (js/calls.js) to read calls with the runner's own
  *    customers, so the shop can see whether a customer was called.
+ *  - Order alerts on the phone (PushService), even when the app is closed: the page saves this phone's
+ *    Firebase address (js/push.js), and the website sends "New pickup" / "Order ready" alerts to it.
  */
 public class MainActivity extends Activity {
 
@@ -50,6 +54,9 @@ public class MainActivity extends Activity {
     static final String HOME = "https://" + HOST + "/runner.html";   // sends Ironmen and admins on to their own page
 
     private static final int REQ_CALL_LOG = 7;
+    private static final int REQ_NOTIFY = 8;
+    static final String EXTRA_URL = "open_url";   // set by a tapped order alert
+    private static WeakReference<MainActivity> live = new WeakReference<>(null);
     private WebView web;
     private volatile String currentUrl = HOME;
     private WebView popup;   // short-lived, catches window.open(...) and hands the link to another app
@@ -76,8 +83,46 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
 
-        if (savedInstanceState != null) web.restoreState(savedInstanceState);
+        live = new WeakReference<>(this);
+        PushService.makeChannel(this);
+        PushService.fetchToken(this);
+
+        String fromAlert = alertUrl(getIntent());
+        if (fromAlert != null) web.loadUrl(fromAlert);
+        else if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(HOME);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String fromAlert = alertUrl(intent);
+        if (fromAlert != null) web.loadUrl(fromAlert);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (live.get() == this) live = new WeakReference<>(null);
+        super.onDestroy();
+    }
+
+    /** The page an order alert should open (only the shop's own site), or null. */
+    static String alertUrl(Intent i) {
+        String u = i == null ? null : i.getStringExtra(EXTRA_URL);
+        if (u == null) return null;
+        if (u.isEmpty() || !u.startsWith("/")) return HOME;
+        return "https://" + HOST + u;
+    }
+
+    /** Fire a window event on the open page, from any thread. detail is plain text or null. */
+    static void tellPage(String event, String detail) {
+        MainActivity a = live.get();
+        if (a == null) return;
+        String d = detail == null ? "null" : JSONObject.quote(detail);
+        a.runOnUiThread(() -> {
+            if (a.web != null) a.web.evaluateJavascript("window.dispatchEvent(new CustomEvent('" + event + "', { detail: " + d + " }))", null);
+        });
     }
 
     @Override
@@ -235,11 +280,45 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode == REQ_CALL_LOG) notifyPermission();
+        if (requestCode == REQ_CALL_LOG || requestCode == REQ_NOTIFY) notifyPermission();
     }
 
     void notifyPermission() {
         web.evaluateJavascript("window.dispatchEvent(new Event('laundryapp-permission'))", null);
+    }
+
+    // ---------- Order alerts ----------
+
+    boolean hasAlerts() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        return nm == null || nm.areNotificationsEnabled();
+    }
+
+    void askAlerts() {
+        if (hasAlerts()) {
+            notifyPermission();
+            return;
+        }
+        SharedPreferences p = getSharedPreferences("app", Context.MODE_PRIVATE);
+        boolean askedBefore = p.getBoolean("asked_notify", false);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && (!askedBefore || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+            p.edit().putBoolean("asked_notify", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+            return;
+        }
+        // Switched off, or "Don't allow" twice: Android won't ask again, so open the app's alert settings.
+        Toast.makeText(this, "Switch on notifications for Laundry Staff.", Toast.LENGTH_LONG).show();
+        Intent i = Build.VERSION.SDK_INT >= 26
+                ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null));
+        try {
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+        }
     }
 
     static String last10(String number) {
@@ -311,6 +390,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void askCallAccess() {
             if (ours()) runOnUiThread(MainActivity.this::askCallLog);
+        }
+
+        /** false when this app was built without Firebase: the page then shows nothing about alerts. */
+        @JavascriptInterface
+        public boolean pushSupported() {
+            return PushService.available(MainActivity.this);
+        }
+
+        /** This phone's Firebase address, or "" until Firebase answers ('laundryapp-pushtoken' fires then). */
+        @JavascriptInterface
+        public String pushToken() {
+            return ours() ? PushService.savedToken(MainActivity.this) : "";
+        }
+
+        @JavascriptInterface
+        public boolean hasPushAccess() {
+            return hasAlerts();
+        }
+
+        @JavascriptInterface
+        public void askPushAccess() {
+            if (ours()) runOnUiThread(MainActivity.this::askAlerts);
         }
 
         @JavascriptInterface
