@@ -32,6 +32,10 @@ From version 1.1 the app shows alerts on the phone, even when the app is closed:
 - **Order #49 is ready** when the Ironman finishes it: collect it from the shop and deliver it.
 - **Collect ₹X today** every morning at 9 if customers who chose "pay later" still owe money.
 
+From version 1.2 the phone **says "New order to pickup"** out loud (twice) for a new pickup, instead of the
+usual alert sound, and an Ironman hears "New order to iron" when the shop gives them an order. It uses the phone's
+own text-to-speech and the notification volume. If the phone has no text-to-speech, it plays the usual sound.
+
 The first time, the runner page shows a yellow box **"Please turn on order alerts"**. Tap **Turn on alerts**, then **Allow**.
 Tapping an alert opens the app. The shop owner can check each runner's phone in **Admin > Staff > Send a test alert**.
 

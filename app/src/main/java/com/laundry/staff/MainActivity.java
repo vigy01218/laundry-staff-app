@@ -409,6 +409,12 @@ public class MainActivity extends Activity {
             return hasAlerts();
         }
 
+        /** From 1.2: the app says new pickups out loud itself, so the page should stay quiet. */
+        @JavascriptInterface
+        public boolean speaksAlerts() {
+            return PushService.available(MainActivity.this);
+        }
+
         @JavascriptInterface
         public void askPushAccess() {
             if (ours()) runOnUiThread(MainActivity.this::askAlerts);
