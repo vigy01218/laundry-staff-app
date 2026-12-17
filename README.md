@@ -1,7 +1,7 @@
 # Laundry Staff app (Android)
 
 The phone app for the shop's **Runners** and **Ironmen**. It opens the staff pages of the shop's
-website (https://laundry-site.vighnesh-anoop-cs.workers.dev) and keeps them signed in, so they
+website (https://www.lasyalaundry.workers.dev) and keeps them signed in, so they
 don't need a browser. Anything changed on the website shows up in the app straight away.
 
 ## Install it on a staff phone
