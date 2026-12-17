@@ -50,7 +50,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
 
     // The shop's website. Change this if the site moves to a new address, then make a new release.
-    static final String HOST = "laundry-site.vighnesh-anoop-cs.workers.dev";
+    static final String HOST = "www.lasyalaundry.workers.dev";
     static final String HOME = "https://" + HOST + "/runner.html";   // sends Ironmen and admins on to their own page
 
     private static final int REQ_CALL_LOG = 7;
