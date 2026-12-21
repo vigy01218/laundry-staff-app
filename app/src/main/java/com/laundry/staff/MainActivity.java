@@ -19,6 +19,7 @@ import android.provider.CallLog;
 import android.provider.Settings;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -55,6 +56,8 @@ public class MainActivity extends Activity {
 
     private static final int REQ_CALL_LOG = 7;
     private static final int REQ_NOTIFY = 8;
+    private static final int REQ_CAMERA = 9;
+    private PermissionRequest cameraAsk;   // the page asked for the camera; waiting for the runner's answer
     static final String EXTRA_URL = "open_url";   // set by a tapped order alert
     private static WeakReference<MainActivity> live = new WeakReference<>(null);
     private WebView web;
@@ -224,6 +227,29 @@ public class MainActivity extends Activity {
     }
 
     private class Chrome extends WebChromeClient {
+        // The page's "Scan invoice" button: let our own site use the back camera to read the QR code.
+        @Override
+        public void onPermissionRequest(PermissionRequest request) {
+            boolean wantsCamera = false;
+            for (String r : request.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) wantsCamera = true;
+            if (!wantsCamera || !isOurSite(request.getOrigin())) {
+                request.deny();
+                return;
+            }
+            if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                return;
+            }
+            if (cameraAsk != null) cameraAsk.deny();
+            cameraAsk = request;
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(PermissionRequest request) {
+            if (cameraAsk == request) cameraAsk = null;
+        }
+
         // window.open(...): WhatsApp payment links and the like. Catch the address and open it in its app.
         @Override
         public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
@@ -281,6 +307,18 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == REQ_CALL_LOG || requestCode == REQ_NOTIFY) notifyPermission();
+        if (requestCode == REQ_CAMERA && cameraAsk != null) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+                cameraAsk.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            } else {
+                cameraAsk.deny();
+                if (!shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+                    Toast.makeText(this, "To scan invoices, tap Permissions, then Camera, then Allow.", Toast.LENGTH_LONG).show();
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+                }
+            }
+            cameraAsk = null;
+        }
     }
 
     void notifyPermission() {
