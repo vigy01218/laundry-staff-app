@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- Order alerts ("New pickup", "Order ready"), Android 13 and later ask the runner first. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Scan invoice": read the QR code on an order's invoice to open that order. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Let the app open the dialer, WhatsApp, maps and UPI apps on Android 11+. -->
     <queries>
